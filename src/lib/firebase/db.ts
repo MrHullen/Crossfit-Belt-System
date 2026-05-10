@@ -11,6 +11,10 @@ import {
 	doc,
 	setDoc,
 	getDoc,
+	getDocs,
+	query,
+	where,
+	orderBy,
 	serverTimestamp
 } from 'firebase/firestore';
 import { db } from '$lib/firebase/firebase';
@@ -94,4 +98,73 @@ export async function getUserPoints(userId: string): Promise<number> {
 	const snap = await getDoc(userRef);
 	if (!snap.exists()) return 0;
 	return snap.data()?.totalPoints ?? 0;
+}
+
+// ─── User Profile ───────────────────────────────────────────────────────────
+
+export interface UserProfile {
+	totalPoints: number;
+	currentOverallBelt: string;
+	lastUpdated?: Date | null;
+}
+
+/**
+ * Fetch the user's profile document (totalPoints, currentOverallBelt).
+ * Returns sensible defaults if the document doesn't exist yet.
+ */
+export async function getUserProfile(userId: string): Promise<UserProfile> {
+	const userRef = doc(db, 'users', userId);
+	const snap = await getDoc(userRef);
+	if (!snap.exists()) {
+		return { totalPoints: 0, currentOverallBelt: 'None', lastUpdated: null };
+	}
+	const data = snap.data();
+	return {
+		totalPoints: data?.totalPoints ?? 0,
+		currentOverallBelt: data?.currentOverallBelt ?? 'None',
+		lastUpdated: data?.lastUpdated?.toDate?.() ?? null
+	};
+}
+
+// ─── User Scores ────────────────────────────────────────────────────────────
+
+export interface ScoreRecord {
+	id: string;
+	wodName: string;
+	rawScore: string | number;
+	scaleUsed: string;
+	beltEarned: string;
+	pointsAwarded: number;
+	dateRecorded: Date | null;
+}
+
+/**
+ * Fetch all benchmark score documents for a user in a given season,
+ * ordered by dateRecorded descending (most recent first).
+ */
+export async function getUserScores(
+	userId: string,
+	seasonId: string = SEASON_ID
+): Promise<ScoreRecord[]> {
+	const scoresRef = collection(db, 'benchmark_scores');
+	const q = query(
+		scoresRef,
+		where('userId', '==', userId),
+		where('seasonId', '==', seasonId),
+		orderBy('dateRecorded', 'desc')
+	);
+	const snapshot = await getDocs(q);
+
+	return snapshot.docs.map((d) => {
+		const data = d.data();
+		return {
+			id: d.id,
+			wodName: data.wodName ?? '',
+			rawScore: data.rawScore ?? '',
+			scaleUsed: data.scaleUsed ?? '',
+			beltEarned: data.beltEarned ?? '',
+			pointsAwarded: data.pointsAwarded ?? 0,
+			dateRecorded: data.dateRecorded?.toDate?.() ?? null
+		};
+	});
 }
