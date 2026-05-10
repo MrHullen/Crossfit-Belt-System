@@ -2,7 +2,7 @@
 	import { goto } from '$app/navigation';
 	import { signOut } from 'firebase/auth';
 	import { auth } from '$lib/firebase/firebase';
-	import { authStore } from '$lib/stores/authStore';
+	import { authStore, seasonStore } from '$lib/stores/authStore';
 	import { getLeaderboard, type LeaderboardEntry } from '$lib/firebase/db';
 	import { BeltLevel } from '$lib/types/belts';
 
@@ -13,6 +13,13 @@
 	authStore.subscribe((state) => {
 		uid = state.uid ?? '';
 		email = state.email ?? '';
+	});
+
+	// ─── Season state ───────────────────────────────────────────────────────
+	let seasonId = $state('2026_season_1');
+
+	seasonStore.subscribe((state) => {
+		seasonId = state.seasonId;
 	});
 
 	// ─── Data state ─────────────────────────────────────────────────────────
@@ -122,7 +129,7 @@
 		<!-- Page heading -->
 		<div class="mb-8 text-center">
 			<h2 class="text-3xl font-extrabold">Leaderboard</h2>
-			<p class="mt-2 text-gray-400">Season 2026 · Top athletes ranked by total points</p>
+			<p class="mt-2 text-gray-400">{seasonId.replace(/_/g, ' ')} · Top athletes ranked by total points</p>
 		</div>
 
 		<!-- Loading -->

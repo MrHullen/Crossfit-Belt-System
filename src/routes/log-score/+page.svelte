@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
-	import { authStore } from '$lib/stores/authStore';
+	import { authStore, seasonStore } from '$lib/stores/authStore';
 	import { calculateScore, calculateOverallBelt } from '$lib/utils/beltCalculator';
 	import { logBenchmarkScore, updateUserPoints, getUserPoints } from '$lib/firebase/db';
 	import {
@@ -19,6 +19,13 @@
 	authStore.subscribe((state) => {
 		uid = state.uid ?? '';
 		userEmail = state.email ?? '';
+	});
+
+	// ─── Season state ───────────────────────────────────────────────────────
+	let seasonId = $state('2026_season_1');
+
+	seasonStore.subscribe((state) => {
+		seasonId = state.seasonId;
 	});
 
 	// ─── Form state ─────────────────────────────────────────────────────────
@@ -158,7 +165,8 @@
 				buildRawScoreLabel(),
 				scale,
 				result.beltEarned,
-				result.pointsAwarded
+				result.pointsAwarded,
+				seasonId
 			);
 
 			// 2. Update user's total points

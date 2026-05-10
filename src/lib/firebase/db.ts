@@ -15,13 +15,67 @@ import {
 	query,
 	where,
 	orderBy,
-	serverTimestamp
+	serverTimestamp,
+	writeBatch
 } from 'firebase/firestore';
 import { db } from '$lib/firebase/firebase';
 import type { BeltLevel, WodName } from '$lib/types/belts';
 
-/** The current scoring season. Change this each reset cycle. */
-const SEASON_ID = '2026_season_1';
+/** Fallback season ID used when the settings document doesn't exist yet. */
+const DEFAULT_SEASON_ID = '2026_season_1';
+
+// ─── Season Management ──────────────────────────────────────────────────────
+
+/**
+ * Fetch the current active season ID from the global settings document.
+ * Returns the default if the document doesn't exist yet.
+ */
+export async function getCurrentSeasonId(): Promise<string> {
+	const settingsRef = doc(db, 'settings', 'global');
+	const snap = await getDoc(settingsRef);
+	if (!snap.exists()) return DEFAULT_SEASON_ID;
+	return snap.data()?.currentSeasonId ?? DEFAULT_SEASON_ID;
+}
+
+/**
+ * Start a new season. This performs a Firestore batch write that:
+ * 1. Updates the currentSeasonId in settings/global.
+ * 2. Resets every athlete's totalPoints to 0 and currentOverallBelt to 'None'.
+ *
+ * Historical scores remain untouched under their original seasonId.
+ *
+ * @param newSeasonId - The identifier for the new season (e.g. '2026_season_2').
+ * @throws Error if the batch write fails.
+ */
+export async function startNewSeason(newSeasonId: string): Promise<void> {
+	if (!newSeasonId || !newSeasonId.trim()) {
+		throw new Error('Season ID cannot be empty.');
+	}
+
+	const batch = writeBatch(db);
+
+	// 1. Update global settings
+	const settingsRef = doc(db, 'settings', 'global');
+	batch.set(settingsRef, {
+		currentSeasonId: newSeasonId.trim(),
+		lastUpdated: serverTimestamp()
+	}, { merge: true });
+
+	// 2. Reset all athlete documents
+	const usersRef = collection(db, 'users');
+	const q = query(usersRef, where('role', '==', 'athlete'));
+	const snapshot = await getDocs(q);
+
+	for (const userDoc of snapshot.docs) {
+		batch.update(userDoc.ref, {
+			totalPoints: 0,
+			currentOverallBelt: 'None',
+			lastUpdated: serverTimestamp()
+		});
+	}
+
+	await batch.commit();
+}
 
 // ─── Score Logging ──────────────────────────────────────────────────────────
 
@@ -47,11 +101,12 @@ export async function logBenchmarkScore(
 	rawScore: string | number,
 	scaleUsed: string,
 	beltEarned: BeltLevel | string,
-	pointsAwarded: number
+	pointsAwarded: number,
+	seasonId: string = DEFAULT_SEASON_ID
 ): Promise<string> {
 	const payload: BenchmarkScoreDoc = {
 		userId,
-		seasonId: SEASON_ID,
+		seasonId,
 		wodName,
 		rawScore,
 		scaleUsed,
@@ -254,7 +309,7 @@ export async function getLeaderboard(limit_: number = 50): Promise<LeaderboardEn
  */
 export async function getUserScores(
 	userId: string,
-	seasonId: string = SEASON_ID
+	seasonId: string = DEFAULT_SEASON_ID
 ): Promise<ScoreRecord[]> {
 	const scoresRef = collection(db, 'benchmark_scores');
 	const q = query(

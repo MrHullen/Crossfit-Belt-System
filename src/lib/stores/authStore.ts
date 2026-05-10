@@ -1,6 +1,7 @@
-import { readable } from 'svelte/store';
+import { readable, writable } from 'svelte/store';
 import { onAuthStateChanged, type User } from 'firebase/auth';
 import { auth } from '$lib/firebase/firebase';
+import { getCurrentSeasonId } from '$lib/firebase/db';
 
 interface AuthState {
 	user: User | null;
@@ -37,3 +38,28 @@ export const authStore = readable<AuthState>(initialState, (set) => {
 
 	return unsubscribe;
 });
+
+// ─── Season Store ───────────────────────────────────────────────────────────
+
+interface SeasonState {
+	seasonId: string;
+	loading: boolean;
+}
+
+const seasonInitial: SeasonState = {
+	seasonId: '2026_season_1',
+	loading: true
+};
+
+export const seasonStore = writable<SeasonState>(seasonInitial);
+
+/** Fetch the current season from Firestore and update the store. */
+export async function refreshSeason(): Promise<string> {
+	seasonStore.update((s) => ({ ...s, loading: true }));
+	const seasonId = await getCurrentSeasonId();
+	seasonStore.set({ seasonId, loading: false });
+	return seasonId;
+}
+
+// Kick off the initial fetch
+refreshSeason();

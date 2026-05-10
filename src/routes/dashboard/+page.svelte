@@ -2,7 +2,7 @@
 	import { goto } from '$app/navigation';
 	import { signOut } from 'firebase/auth';
 	import { auth } from '$lib/firebase/firebase';
-	import { authStore } from '$lib/stores/authStore';
+	import { authStore, seasonStore } from '$lib/stores/authStore';
 	import { getUserProfile, getUserScores, getUserRole, type UserProfile, type ScoreRecord } from '$lib/firebase/db';
 	import { BeltLevel, WodName } from '$lib/types/belts';
 	import type { User } from 'firebase/auth';
@@ -19,6 +19,13 @@
 	});
 
 	let greeting = $derived(displayName || email || 'Athlete');
+
+	// ─── Season state ───────────────────────────────────────────────────────
+	let seasonId = $state('2026_season_1');
+
+	seasonStore.subscribe((state) => {
+		seasonId = state.seasonId;
+	});
 
 	// ─── Dashboard data ─────────────────────────────────────────────────────
 	let loading = $state(true);
@@ -44,7 +51,7 @@
 		try {
 			const [p, s, role] = await Promise.all([
 				getUserProfile(userId),
-				getUserScores(userId),
+				getUserScores(userId, seasonId),
 				getUserRole(userId)
 			]);
 			profile = p;
@@ -162,7 +169,7 @@
 			<!-- Welcome -->
 			<div class="mb-8">
 				<h2 class="text-2xl font-bold">Welcome, {greeting}!</h2>
-				<p class="mt-1 text-gray-400">Season 2026 · Track your progress and earn your belt.</p>
+				<p class="mt-1 text-gray-400">{seasonId.replace(/_/g, ' ')} · Track your progress and earn your belt.</p>
 			</div>
 
 			<!-- Belt Status Card -->
