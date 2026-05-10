@@ -253,52 +253,6 @@
 					<p class="text-gray-400">No athletes registered yet.</p>
 					<p class="mt-1 text-sm text-gray-500">Athletes will appear here once they sign in and log their first score.</p>
 				</div>
-			<!-- ─── Admin Actions ───────────────────────────────────────── -->
-			<div class="mb-8 rounded-2xl bg-gray-900 p-8 shadow-xl">
-				<h3 class="mb-1 text-lg font-bold">Admin Actions</h3>
-				<p class="mb-4 text-sm text-gray-400">
-					Current season: <span class="font-semibold text-white">{seasonId.replace(/_/g, ' ')}</span>
-				</p>
-
-				{#if resetSuccess}
-					<div class="mb-4 rounded-lg bg-green-900/40 p-4 text-center text-sm text-green-300">
-						{resetSuccess}
-					</div>
-				{/if}
-
-				{#if resetError}
-					<div class="mb-4 rounded-lg bg-red-900/50 p-4 text-center text-sm text-red-300">
-						{resetError}
-					</div>
-				{/if}
-
-				<div class="flex flex-col gap-3 sm:flex-row sm:items-end">
-					<div class="flex-1">
-						<label for="new-season" class="mb-1 block text-sm font-medium text-gray-300">
-							New Season ID
-						</label>
-						<input
-							id="new-season"
-							type="text"
-							bind:value={newSeasonInput}
-							placeholder="e.g. 2026_season_2"
-							class="w-full rounded-lg border border-gray-700 bg-gray-800 px-4 py-2.5 text-sm text-white placeholder-gray-500 focus:border-amber-500 focus:outline-none focus:ring-1 focus:ring-amber-500"
-						/>
-					</div>
-					<button
-						onclick={handleStartNewSeason}
-						disabled={resetting}
-						class="rounded-lg bg-amber-600 px-6 py-2.5 text-sm font-semibold text-white shadow transition hover:bg-amber-500 focus:outline-none focus:ring-2 focus:ring-amber-500 focus:ring-offset-2 focus:ring-offset-gray-900 disabled:opacity-50"
-					>
-						{resetting ? 'Resetting…' : 'Start New Season'}
-					</button>
-				</div>
-
-				<p class="mt-3 text-xs text-gray-500">
-					⚠️ This will reset all athlete points to 0. Historical scores are preserved under the previous season ID.
-				</p>
-			</div>
-
 			{:else if filteredAthletes().length === 0}
 				<!-- Search returned nothing -->
 				<div class="rounded-2xl bg-gray-900 p-12 text-center shadow-xl">
