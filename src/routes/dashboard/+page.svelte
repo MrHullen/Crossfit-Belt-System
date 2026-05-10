@@ -3,6 +3,17 @@
 	import { signOut } from 'firebase/auth';
 	import { auth } from '$lib/firebase/firebase';
 	import { authStore } from '$lib/stores/authStore';
+	import type { User } from 'firebase/auth';
+
+	let displayName = $state('');
+	let email = $state('');
+
+	authStore.subscribe((state) => {
+		displayName = state.user?.displayName ?? '';
+		email = state.email ?? '';
+	});
+
+	let greeting = $derived(displayName || email || 'Athlete');
 
 	async function handleSignOut() {
 		await signOut(auth);
@@ -20,7 +31,7 @@
 		<div class="mx-auto flex max-w-5xl items-center justify-between px-4 py-4">
 			<h1 class="text-lg font-bold tracking-tight">CrossFit Thao Dien</h1>
 			<button
-				on:click={handleSignOut}
+				onclick={handleSignOut}
 				class="rounded-lg bg-gray-800 px-4 py-2 text-sm font-medium text-gray-300 transition hover:bg-gray-700 hover:text-white focus:outline-none focus:ring-2 focus:ring-white focus:ring-offset-2 focus:ring-offset-gray-900"
 			>
 				Sign Out
@@ -32,7 +43,7 @@
 	<main class="mx-auto max-w-5xl px-4 py-10">
 		<div class="rounded-2xl bg-gray-900 p-8 shadow-xl">
 			<h2 class="text-2xl font-bold">
-				Welcome, {$authStore.user?.displayName ?? $authStore.email ?? 'Athlete'}!
+				Welcome, {greeting}!
 			</h2>
 			<p class="mt-2 text-gray-400">
 				Your belt ranking dashboard is ready. Score logging and leaderboard features are coming soon.

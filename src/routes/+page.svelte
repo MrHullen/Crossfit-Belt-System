@@ -1,18 +1,26 @@
-<h1>Welcome to SvelteKit</h1>
-<p>Visit <a href="https://svelte.dev/docs/kit">svelte.dev/docs/kit</a> to read the documentation</p>
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { signInWithPopup, GoogleAuthProvider } from 'firebase/auth';
 	import { auth } from '$lib/firebase/firebase';
 	import { authStore } from '$lib/stores/authStore';
+	import type { User } from 'firebase/auth';
 
-	let error = '';
-	let signingIn = false;
+	let error = $state('');
+	let signingIn = $state(false);
+	let authLoading = $state(true);
+	let authUser = $state<User | null>(null);
+
+	authStore.subscribe((state) => {
+		authLoading = state.loading;
+		authUser = state.user;
+	});
 
 	// If already authenticated, redirect immediately
-	$: if (!$authStore.loading && $authStore.user) {
-		goto('/dashboard');
-	}
+	$effect(() => {
+		if (!authLoading && authUser) {
+			goto('/dashboard');
+		}
+	});
 
 	async function signInWithGoogle() {
 		signingIn = true;
@@ -53,14 +61,14 @@
 		</div>
 
 		<!-- Loading state -->
-		{#if $authStore.loading}
+		{#if authLoading}
 			<div class="flex justify-center py-8">
 				<div class="h-8 w-8 animate-spin rounded-full border-4 border-gray-600 border-t-white"></div>
 			</div>
 		{:else}
 			<!-- Sign-in button -->
 			<button
-				on:click={signInWithGoogle}
+				onclick={signInWithGoogle}
 				disabled={signingIn}
 				class="flex w-full items-center justify-center gap-3 rounded-lg bg-white px-4 py-3 text-sm font-semibold text-gray-900 shadow transition hover:bg-gray-100 focus:outline-none focus:ring-2 focus:ring-white focus:ring-offset-2 focus:ring-offset-gray-950 disabled:opacity-50"
 			>
