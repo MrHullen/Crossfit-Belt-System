@@ -46,8 +46,15 @@
 				Welcome, {greeting}!
 			</h2>
 			<p class="mt-2 text-gray-400">
-				Your belt ranking dashboard is ready. Score logging and leaderboard features are coming soon.
+				Your belt ranking dashboard is ready. Log your workout scores to start earning belts.
 			</p>
+
+			<a
+				href="/log-score"
+				class="mt-4 inline-block rounded-lg bg-blue-600 px-6 py-2.5 text-sm font-semibold text-white shadow transition hover:bg-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 focus:ring-offset-gray-900"
+			>
+				Log a Score
+			</a>
 
 			<!-- Placeholder stats -->
 			<div class="mt-8 grid gap-4 sm:grid-cols-3">
