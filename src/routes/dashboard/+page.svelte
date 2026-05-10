@@ -3,7 +3,7 @@
 	import { signOut } from 'firebase/auth';
 	import { auth } from '$lib/firebase/firebase';
 	import { authStore } from '$lib/stores/authStore';
-	import { getUserProfile, getUserScores, type UserProfile, type ScoreRecord } from '$lib/firebase/db';
+	import { getUserProfile, getUserScores, getUserRole, type UserProfile, type ScoreRecord } from '$lib/firebase/db';
 	import { BeltLevel, WodName } from '$lib/types/belts';
 	import type { User } from 'firebase/auth';
 
@@ -26,6 +26,8 @@
 	let profile = $state<UserProfile>({ totalPoints: 0, currentOverallBelt: 'None', lastUpdated: null });
 	let scores = $state<ScoreRecord[]>([]);
 
+	let isCoach = $state(false);
+
 	// Count unique WODs completed
 	let wodsCompleted = $derived(new Set(scores.map((s) => s.wodName)).size);
 	const TOTAL_WODS = Object.values(WodName).length; // 9
@@ -40,12 +42,14 @@
 		loading = true;
 		fetchError = '';
 		try {
-			const [p, s] = await Promise.all([
+			const [p, s, role] = await Promise.all([
 				getUserProfile(userId),
-				getUserScores(userId)
+				getUserScores(userId),
+				getUserRole(userId)
 			]);
 			profile = p;
 			scores = s;
+			isCoach = role === 'coach';
 		} catch (err: any) {
 			fetchError = err.message ?? 'Failed to load dashboard data.';
 		} finally {
@@ -112,12 +116,22 @@
 	<header class="border-b border-gray-800 bg-gray-900">
 		<div class="mx-auto flex max-w-5xl items-center justify-between px-4 py-4">
 			<h1 class="text-lg font-bold tracking-tight">CrossFit Thao Dien</h1>
-			<button
-				onclick={handleSignOut}
-				class="rounded-lg bg-gray-800 px-4 py-2 text-sm font-medium text-gray-300 transition hover:bg-gray-700 hover:text-white focus:outline-none focus:ring-2 focus:ring-white focus:ring-offset-2 focus:ring-offset-gray-900"
-			>
-				Sign Out
-			</button>
+			<div class="flex items-center gap-3">
+				{#if isCoach}
+					<a
+						href="/coach"
+						class="rounded-lg bg-amber-600/20 px-4 py-2 text-sm font-medium text-amber-400 transition hover:bg-amber-600/30"
+					>
+						Coach View
+					</a>
+				{/if}
+				<button
+					onclick={handleSignOut}
+					class="rounded-lg bg-gray-800 px-4 py-2 text-sm font-medium text-gray-300 transition hover:bg-gray-700 hover:text-white focus:outline-none focus:ring-2 focus:ring-white focus:ring-offset-2 focus:ring-offset-gray-900"
+				>
+					Sign Out
+				</button>
+			</div>
 		</div>
 	</header>
 

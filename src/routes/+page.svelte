@@ -3,6 +3,7 @@
 	import { signInWithPopup, GoogleAuthProvider } from 'firebase/auth';
 	import { auth } from '$lib/firebase/firebase';
 	import { authStore } from '$lib/stores/authStore';
+	import { ensureUserDoc } from '$lib/firebase/db';
 	import type { User } from 'firebase/auth';
 
 	let error = $state('');
@@ -27,7 +28,9 @@
 		error = '';
 		try {
 			const provider = new GoogleAuthProvider();
-			await signInWithPopup(auth, provider);
+			const result = await signInWithPopup(auth, provider);
+			const user = result.user;
+			await ensureUserDoc(user.uid, user.displayName ?? '', user.email ?? '');
 			await goto('/dashboard');
 		} catch (err: any) {
 			error = err.message ?? 'An error occurred during sign in.';

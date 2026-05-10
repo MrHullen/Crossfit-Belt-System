@@ -90,6 +90,31 @@ export async function updateUserPoints(
 }
 
 /**
+ * Ensure a user document exists with baseline fields.
+ * Called on first login so the coach dashboard can discover athletes.
+ * Uses merge so it never overwrites existing data.
+ */
+export async function ensureUserDoc(
+	userId: string,
+	displayName: string,
+	email: string
+): Promise<void> {
+	const userRef = doc(db, 'users', userId);
+	await setDoc(
+		userRef,
+		{
+			displayName,
+			email,
+			role: 'athlete',
+			totalPoints: 0,
+			currentOverallBelt: 'None',
+			lastUpdated: serverTimestamp()
+		},
+		{ merge: true }
+	);
+}
+
+/**
  * Fetch the user's current total points from Firestore.
  * Returns 0 if the document doesn't exist yet.
  */
@@ -137,6 +162,54 @@ export interface ScoreRecord {
 	pointsAwarded: number;
 	dateRecorded: Date | null;
 }
+
+// ─── Coach / Admin ──────────────────────────────────────────────────────────
+
+export interface AthleteRecord {
+	uid: string;
+	displayName: string;
+	email: string;
+	totalPoints: number;
+	currentOverallBelt: string;
+}
+
+/**
+ * Fetch all users with role === 'athlete'.
+ * Returns an array sorted by totalPoints descending.
+ */
+export async function getAllAthletes(): Promise<AthleteRecord[]> {
+	const usersRef = collection(db, 'users');
+	const q = query(usersRef, where('role', '==', 'athlete'));
+	const snapshot = await getDocs(q);
+
+	const athletes: AthleteRecord[] = snapshot.docs.map((d) => {
+		const data = d.data();
+		return {
+			uid: d.id,
+			displayName: data.displayName ?? '',
+			email: data.email ?? '',
+			totalPoints: data.totalPoints ?? 0,
+			currentOverallBelt: data.currentOverallBelt ?? 'None'
+		};
+	});
+
+	// Sort by points descending by default
+	athletes.sort((a, b) => b.totalPoints - a.totalPoints);
+	return athletes;
+}
+
+/**
+ * Fetch the role field for a given user.
+ * Returns 'athlete' by default if the document or field doesn't exist.
+ */
+export async function getUserRole(userId: string): Promise<string> {
+	const userRef = doc(db, 'users', userId);
+	const snap = await getDoc(userRef);
+	if (!snap.exists()) return 'athlete';
+	return snap.data()?.role ?? 'athlete';
+}
+
+// ─── User Scores (continued) ────────────────────────────────────────────────
 
 /**
  * Fetch all benchmark score documents for a user in a given season,
