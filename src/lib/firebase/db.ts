@@ -209,6 +209,43 @@ export async function getUserRole(userId: string): Promise<string> {
 	return snap.data()?.role ?? 'athlete';
 }
 
+// ─── Leaderboard ────────────────────────────────────────────────────────────
+
+export interface LeaderboardEntry {
+	uid: string;
+	displayName: string;
+	email: string;
+	totalPoints: number;
+	currentOverallBelt: string;
+}
+
+/**
+ * Fetch the top 50 athletes ordered by totalPoints descending.
+ * Used for the public leaderboard view.
+ */
+export async function getLeaderboard(limit_: number = 50): Promise<LeaderboardEntry[]> {
+	const usersRef = collection(db, 'users');
+	const q = query(
+		usersRef,
+		where('role', '==', 'athlete'),
+		orderBy('totalPoints', 'desc')
+	);
+	const snapshot = await getDocs(q);
+
+	const entries: LeaderboardEntry[] = snapshot.docs.slice(0, limit_).map((d) => {
+		const data = d.data();
+		return {
+			uid: d.id,
+			displayName: data.displayName ?? '',
+			email: data.email ?? '',
+			totalPoints: data.totalPoints ?? 0,
+			currentOverallBelt: data.currentOverallBelt ?? 'None'
+		};
+	});
+
+	return entries;
+}
+
 // ─── User Scores (continued) ────────────────────────────────────────────────
 
 /**
