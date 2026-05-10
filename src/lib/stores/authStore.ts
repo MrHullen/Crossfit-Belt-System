@@ -61,5 +61,7 @@ export async function refreshSeason(): Promise<string> {
 	return seasonId;
 }
 
-// Kick off the initial fetch
-refreshSeason();
+// Kick off the initial fetch only on the client
+if (typeof window !== 'undefined') {
+	refreshSeason();
+}
