@@ -155,18 +155,30 @@ export async function ensureUserDoc(
 	email: string
 ): Promise<void> {
 	const userRef = doc(db, 'users', userId);
-	await setDoc(
-		userRef,
-		{
+	const snap = await getDoc(userRef);
+
+	if (snap.exists()) {
+		// Document already exists — only update profile info, never reset points/belt
+		await setDoc(
+			userRef,
+			{
+				displayName,
+				email,
+				lastUpdated: serverTimestamp()
+			},
+			{ merge: true }
+		);
+	} else {
+		// First-time user — create with default points/belt
+		await setDoc(userRef, {
 			displayName,
 			email,
 			role: 'athlete',
 			totalPoints: 0,
 			currentOverallBelt: 'None',
 			lastUpdated: serverTimestamp()
-		},
-		{ merge: true }
-	);
+		});
+	}
 }
 
 /**
