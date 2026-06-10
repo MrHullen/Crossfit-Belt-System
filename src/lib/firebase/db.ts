@@ -19,7 +19,9 @@ import {
 	writeBatch
 } from 'firebase/firestore';
 import { db } from '$lib/firebase/firebase';
-import type { BeltLevel, WodName } from '$lib/types/belts';
+import type { BeltLevel, WodName, ScoreInput } from '$lib/types/belts';
+import { Gender, ScaleType, WodName as WodNameEnum } from '$lib/types/belts';
+import { calculateScore, calculateOverallBelt, parseTime } from '$lib/utils/beltCalculator';
 
 /** Fallback season ID used when the settings document doesn't exist yet. */
 const DEFAULT_SEASON_ID = '2026_season_1';
@@ -314,6 +316,192 @@ export async function getLeaderboard(limit_: number = 50): Promise<LeaderboardEn
 }
 
 // ─── User Scores (continued) ────────────────────────────────────────────────
+
+// ─── Score Migration ────────────────────────────────────────────────────────
+
+/**
+ * Parse a raw benchmark_scores document back into a ScoreInput
+ * so it can be re-evaluated by calculateScore().
+ *
+ * This is intentionally lenient — if a field is present it's included,
+ * otherwise it's left undefined and calculateScore() will use its defaults.
+ */
+function docToScoreInput(data: Record<string, unknown>): ScoreInput {
+	const input: ScoreInput = {
+		wodName: data.wodName as WodNameEnum,
+		gender: (data.gender as Gender) ?? Gender.Male,
+		scale: (data.scaleUsed as ScaleType) ?? ScaleType.Rx
+	};
+
+	// Parse rawScore — could be a time string "MM:SS", a number, or a JSON object
+	const raw = data.rawScore;
+
+	// Some WODs store structured data as a JSON string
+	let parsed: Record<string, unknown> = {};
+	if (typeof raw === 'string') {
+		try {
+			parsed = JSON.parse(raw);
+		} catch {
+			// Not JSON — might be a time string or plain number string
+		}
+	}
+
+	// Time-based WODs
+	if (data.timeSeconds !== undefined) {
+		input.timeSeconds = Number(data.timeSeconds);
+	} else if (typeof raw === 'string' && raw.includes(':')) {
+		input.timeSeconds = parseTime(raw);
+	} else if (parsed.timeSeconds !== undefined) {
+		input.timeSeconds = Number(parsed.timeSeconds);
+	} else if (parsed.time !== undefined) {
+		input.timeSeconds = parseTime(parsed.time as string | number);
+	}
+
+	// Weight-based fields
+	if (data.weightKg !== undefined) input.weightKg = Number(data.weightKg);
+	else if (parsed.weightKg !== undefined) input.weightKg = Number(parsed.weightKg);
+
+	if (data.bodyweightKg !== undefined) input.bodyweightKg = Number(data.bodyweightKg);
+	else if (parsed.bodyweightKg !== undefined) input.bodyweightKg = Number(parsed.bodyweightKg);
+
+	if (data.oneArm !== undefined) input.oneArm = Boolean(data.oneArm);
+	else if (parsed.oneArm !== undefined) input.oneArm = Boolean(parsed.oneArm);
+
+	// Rounds
+	if (data.rounds !== undefined) input.rounds = Number(data.rounds);
+	else if (parsed.rounds !== undefined) input.rounds = Number(parsed.rounds);
+	else if (typeof raw === 'number' && input.wodName === WodNameEnum.Open11_1) {
+		input.rounds = raw;
+	}
+
+	// Reps
+	if (data.reps !== undefined) input.reps = Number(data.reps);
+	else if (parsed.reps !== undefined) input.reps = Number(parsed.reps);
+	else if (typeof raw === 'number' && input.wodName === WodNameEnum.FightGoneBad) {
+		input.reps = raw;
+	}
+
+	// Attempt number (Fight Gone Bad)
+	if (data.attemptNumber !== undefined) input.attemptNumber = Number(data.attemptNumber);
+	else if (parsed.attemptNumber !== undefined) input.attemptNumber = Number(parsed.attemptNumber);
+
+	// Weightlifting
+	if (data.snatchKg !== undefined) input.snatchKg = Number(data.snatchKg);
+	else if (parsed.snatchKg !== undefined) input.snatchKg = Number(parsed.snatchKg);
+
+	if (data.cleanAndJerkKg !== undefined) input.cleanAndJerkKg = Number(data.cleanAndJerkKg);
+	else if (parsed.cleanAndJerkKg !== undefined)
+		input.cleanAndJerkKg = Number(parsed.cleanAndJerkKg);
+
+	// CrossFit Total
+	if (data.backSquatKg !== undefined) input.backSquatKg = Number(data.backSquatKg);
+	else if (parsed.backSquatKg !== undefined) input.backSquatKg = Number(parsed.backSquatKg);
+
+	if (data.pressKg !== undefined) input.pressKg = Number(data.pressKg);
+	else if (parsed.pressKg !== undefined) input.pressKg = Number(parsed.pressKg);
+
+	if (data.deadliftKg !== undefined) input.deadliftKg = Number(data.deadliftKg);
+	else if (parsed.deadliftKg !== undefined) input.deadliftKg = Number(parsed.deadliftKg);
+
+	// Murph attendance
+	if (data.attended !== undefined) input.attended = Boolean(data.attended);
+	else if (parsed.attended !== undefined) input.attended = Boolean(parsed.attended);
+
+	// Gender may also be stored at the top level of the doc
+	if (data.gender !== undefined) input.gender = data.gender as Gender;
+	else if (parsed.gender !== undefined) input.gender = parsed.gender as Gender;
+
+	return input;
+}
+
+export interface MigrationResult {
+	totalScoresProcessed: number;
+	scoresUpdated: number;
+	usersUpdated: number;
+	errors: Array<{ scoreId: string; error: string }>;
+}
+
+/**
+ * Re-evaluate every benchmark score in the given season using the current
+ * calculator logic, then recalculate each affected user's totalPoints and
+ * currentOverallBelt.
+ *
+ * This is safe to run multiple times — it's idempotent.
+ *
+ * @param seasonId - The season to migrate. Defaults to the current season.
+ * @returns A summary of what was changed.
+ */
+export async function migrateSeasonScores(
+	seasonId?: string
+): Promise<MigrationResult> {
+	const activeSeason = seasonId ?? (await getCurrentSeasonId());
+
+	const result: MigrationResult = {
+		totalScoresProcessed: 0,
+		scoresUpdated: 0,
+		usersUpdated: 0,
+		errors: []
+	};
+
+	// 1. Fetch all scores for the season
+	const scoresRef = collection(db, 'benchmark_scores');
+	const q = query(scoresRef, where('seasonId', '==', activeSeason));
+	const snapshot = await getDocs(q);
+
+	// Track per-user point totals: userId → total points
+	const userPoints: Map<string, number> = new Map();
+
+	// 2. Re-evaluate each score
+	for (const scoreDoc of snapshot.docs) {
+		result.totalScoresProcessed++;
+		const data = scoreDoc.data();
+		const userId = data.userId as string;
+
+		try {
+			const input = docToScoreInput(data);
+			const newResult = calculateScore(input);
+
+			const oldBelt = data.beltEarned as string;
+			const oldPoints = data.pointsAwarded as number;
+
+			// Accumulate new points for this user
+			const currentTotal = userPoints.get(userId) ?? 0;
+			userPoints.set(userId, currentTotal + newResult.pointsAwarded);
+
+			// Only write if something changed
+			if (newResult.beltEarned !== oldBelt || newResult.pointsAwarded !== oldPoints) {
+				const scoreRef = doc(db, 'benchmark_scores', scoreDoc.id);
+				await setDoc(
+					scoreRef,
+					{
+						beltEarned: newResult.beltEarned,
+						pointsAwarded: newResult.pointsAwarded,
+						lastMigrated: serverTimestamp()
+					},
+					{ merge: true }
+				);
+				result.scoresUpdated++;
+			}
+		} catch (err) {
+			result.errors.push({
+				scoreId: scoreDoc.id,
+				error: err instanceof Error ? err.message : String(err)
+			});
+			// Still count existing points so we don't zero out the user
+			const currentTotal = userPoints.get(userId) ?? 0;
+			userPoints.set(userId, currentTotal + ((data.pointsAwarded as number) ?? 0));
+		}
+	}
+
+	// 3. Update each user's totalPoints and currentOverallBelt
+	for (const [userId, totalPoints] of userPoints) {
+		const overallBelt = calculateOverallBelt(totalPoints);
+		await updateUserPoints(userId, totalPoints, overallBelt);
+		result.usersUpdated++;
+	}
+
+	return result;
+}
 
 /**
  * Fetch all benchmark score documents for a user in a given season,

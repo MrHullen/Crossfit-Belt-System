@@ -640,6 +640,70 @@ describe('BELT_POINTS mapping', () => {
 	it('Black = 5', () => expect(BELT_POINTS[BeltLevel.Black]).toBe(5));
 });
 
+// ─── Boundary: exact threshold values ───────────────────────────────────────
+
+describe('Boundary: exact threshold values', () => {
+	it('Helen — Scaled exactly 20 min gets White (not Yellow)', () => {
+		const r = calculateScore({
+			wodName: WodName.Helen,
+			gender: Gender.Male,
+			scale: ScaleType.Scaled,
+			timeSeconds: mins(20, 0)
+		});
+		expect(r.beltEarned).toBe(BeltLevel.White);
+	});
+
+	it('Open 24.1 — Scaled exactly 15 min gets White (not Yellow)', () => {
+		const r = calculateScore({
+			wodName: WodName.Open24_1,
+			gender: Gender.Female,
+			scale: ScaleType.Scaled,
+			timeSeconds: mins(15, 0)
+		});
+		expect(r.beltEarned).toBe(BeltLevel.White);
+	});
+
+	it('Amanda — Scaled exactly 15 min gets White (not Yellow)', () => {
+		const r = calculateScore({
+			wodName: WodName.Amanda,
+			gender: Gender.Male,
+			scale: ScaleType.Scaled,
+			timeSeconds: mins(15, 0)
+		});
+		expect(r.beltEarned).toBe(BeltLevel.White);
+	});
+
+	it('Murph — Rx exactly 60 min gets White (not Black)', () => {
+		const r = calculateScore({
+			wodName: WodName.Murph,
+			gender: Gender.Male,
+			scale: ScaleType.Rx,
+			timeSeconds: mins(60, 0)
+		});
+		expect(r.beltEarned).toBe(BeltLevel.White);
+	});
+
+	it('Open 11.1 — Scaled exactly 4 rounds gets Yellow', () => {
+		const r = calculateScore({
+			wodName: WodName.Open11_1,
+			gender: Gender.Male,
+			scale: ScaleType.Scaled,
+			rounds: 4
+		});
+		expect(r.beltEarned).toBe(BeltLevel.Yellow);
+	});
+
+	it('Open 11.1 — Scaled 0 rounds gets None', () => {
+		const r = calculateScore({
+			wodName: WodName.Open11_1,
+			gender: Gender.Male,
+			scale: ScaleType.Scaled,
+			rounds: 0
+		});
+		expect(r.beltEarned).toBe(BeltLevel.None);
+	});
+});
+
 // ─── Error handling ─────────────────────────────────────────────────────────
 
 describe('Error handling', () => {
