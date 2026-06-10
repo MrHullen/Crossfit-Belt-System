@@ -185,17 +185,13 @@ function calcHelen(input: ScoreInput): BeltLevel {
 		return BeltLevel.None;
 	}
 
-	// Scaled tiers are based on time >= 20 min (i.e. they finished but slower)
+	// Scaled tiers: the spec distinguishes Yellow vs White by scaling variant,
+	// but since we only track Rx/Scaled, we use time as the differentiator:
+	// Yellow: Scaled, finished in under 20 min (stronger Scaled performance)
+	// White: Scaled, finished in 20 min or more (baseline Scaled completion)
 	if (scale === ScaleType.Scaled && input.timeSeconds !== undefined) {
-		// Yellow: Scaled (heavier KB, jump/RB pull ups), >= 20 min
-		// White: Scaled (lighter KB, russian swing, ring row), >= 20 min
-		// Both require finishing; the distinction is the scaling variant.
-		// We conservatively return Yellow for any Scaled completion.
-		// The spec says ">= 20 min" meaning the workout took at least 20 min.
-		if (input.timeSeconds >= 20 * 60) return BeltLevel.Yellow;
-		// If they finished Scaled in under 20 min, that's actually better —
-		// still Yellow (or White depending on scale variant).
-		return BeltLevel.Yellow;
+		if (input.timeSeconds < 20 * 60) return BeltLevel.Yellow;
+		return BeltLevel.White;
 	}
 
 	return BeltLevel.None;

@@ -260,14 +260,24 @@ describe('WOD 5: Helen', () => {
 		expect(r.beltEarned).toBe(BeltLevel.Blue);
 	});
 
-	it('Yellow — Scaled 25 min', () => {
+	it('Yellow — Scaled under 20 min', () => {
+		const r = calculateScore({
+			wodName: WodName.Helen,
+			gender: Gender.Male,
+			scale: ScaleType.Scaled,
+			timeSeconds: mins(18, 0)
+		});
+		expect(r.beltEarned).toBe(BeltLevel.Yellow);
+	});
+
+	it('White — Scaled 25 min', () => {
 		const r = calculateScore({
 			wodName: WodName.Helen,
 			gender: Gender.Male,
 			scale: ScaleType.Scaled,
 			timeSeconds: mins(25, 0)
 		});
-		expect(r.beltEarned).toBe(BeltLevel.Yellow);
+		expect(r.beltEarned).toBe(BeltLevel.White);
 	});
 });
 
