@@ -158,7 +158,7 @@
 		submitting = true;
 
 		try {
-			// 1. Log the score to Firestore
+			// 1. Log the score to Firestore (include structured input for future migrations)
 			await logBenchmarkScore(
 				uid,
 				result.wodName,
@@ -166,7 +166,8 @@
 				scale,
 				result.beltEarned,
 				result.pointsAwarded,
-				seasonId
+				seasonId,
+				input as Record<string, unknown>
 			);
 
 			// 2. Update user's total points

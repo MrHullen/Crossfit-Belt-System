@@ -27,11 +27,6 @@ export function parseTime(value: string | number): number {
 	return Number(value);
 }
 
-/** Return the higher of two belt levels. */
-function maxBelt(a: BeltLevel, b: BeltLevel): BeltLevel {
-	return BELT_RANK[a] >= BELT_RANK[b] ? a : b;
-}
-
 /** Safely get a numeric field or throw a descriptive error. */
 function requireField<T>(value: T | undefined, name: string): T {
 	if (value === undefined || value === null) {
