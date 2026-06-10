@@ -379,14 +379,14 @@ describe('WOD 7: CrossFit Total', () => {
 	});
 
 	it('Median rule — Black + Yellow + Red = Red', () => {
-		// 80kg male: BSQ 148 (1.85x=Black), Press 36 (0.45x=Yellow), DL 148 (1.85x=Red)
+		// 80kg male: BSQ 128 (1.6x=Black), Press 36 (0.45x=Yellow), DL 128 (1.6x=Red)
 		const r = calculateScore({
 			...base,
 			gender: Gender.Male,
 			bodyweightKg: 80,
-			backSquatKg: 148,
+			backSquatKg: 128,
 			pressKg: 36,
-			deadliftKg: 148
+			deadliftKg: 128
 		});
 		expect(r.beltEarned).toBe(BeltLevel.Red);
 	});

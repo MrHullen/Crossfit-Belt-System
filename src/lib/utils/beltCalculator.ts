@@ -248,9 +248,9 @@ function cfTotalLiftBelt(
 
 	const thresholds: Record<Gender, Record<string, Thresholds>> = {
 		[Gender.Male]: {
-			bsq: { black: 1.85, red: 1.6, blue: 1.4, yellow: 1.0, white: 0.75 },
-			press: { black: 0.85, red: 0.75, blue: 0.55, yellow: 0.45, white: 0.3 },
-			dl: { black: 2.0, red: 1.85, blue: 1.5, yellow: 1.25, white: 1.0 }
+			bsq: { black: 1.6, red: 1.4, blue: 1.1, yellow: 0.75, white: 0.5 },
+			press: { black: 0.75, red: 0.65, blue: 0.5, yellow: 0.4, white: 0.25 },
+			dl: { black: 1.75, red: 1.6, blue: 1.3, yellow: 1.0, white: 0.85 }
 		},
 		[Gender.Female]: {
 			bsq: { black: 1.6, red: 1.4, blue: 1.1, yellow: 0.75, white: 0.5 },
