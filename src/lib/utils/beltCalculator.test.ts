@@ -488,6 +488,16 @@ describe('Milestone: Amanda', () => {
 		expect(r.beltEarned).toBe(BeltLevel.Yellow);
 	});
 
+	it('White — Scaled over 15 min', () => {
+		const r = calculateScore({
+			...base,
+			gender: Gender.Male,
+			scale: ScaleType.Scaled,
+			timeSeconds: mins(18, 0)
+		});
+		expect(r.beltEarned).toBe(BeltLevel.White);
+	});
+
 	it('None — no time', () => {
 		const r = calculateScore({
 			...base,

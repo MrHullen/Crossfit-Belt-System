@@ -334,11 +334,8 @@ function calcAmanda(input: ScoreInput): BeltLevel {
 	// Yellow: Scaled (jumping/RB strict pull ups, PS paused + OHS), < 15 min
 	if (time < 15 * 60) return BeltLevel.Yellow;
 
-	// White: Scaled (ring row, HPS/PS paused), < 15 min
-	// Same time threshold as Yellow with lighter scale.
-	// Conservatively, any Scaled < 15 min that didn't hit Blue = Yellow.
-
-	return BeltLevel.None;
+	// White: Scaled (ring row, HPS/PS paused), >= 15 min (completed but slower)
+	return BeltLevel.White;
 }
 
 // ─── Milestone 2: Murph ────────────────────────────────────────────────────
