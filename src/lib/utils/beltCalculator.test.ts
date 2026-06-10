@@ -118,6 +118,11 @@ describe('WOD 2: Open 11.1', () => {
 		expect(r.beltEarned).toBe(BeltLevel.Yellow);
 	});
 
+	it('White — Scaled 3 rounds', () => {
+		const r = calculateScore({ ...base, scale: ScaleType.Scaled, rounds: 3 });
+		expect(r.beltEarned).toBe(BeltLevel.White);
+	});
+
 	it('None — Rx 3 rounds', () => {
 		const r = calculateScore({ ...base, scale: ScaleType.Rx, rounds: 3 });
 		expect(r.beltEarned).toBe(BeltLevel.None);
@@ -529,6 +534,24 @@ describe('Milestone: Murph', () => {
 			timeSeconds: mins(50, 0)
 		});
 		expect(r.beltEarned).toBe(BeltLevel.Red);
+	});
+
+	it('White — Scaled over 60 min', () => {
+		const r = calculateScore({
+			...base,
+			scale: ScaleType.Scaled,
+			timeSeconds: mins(65, 0)
+		});
+		expect(r.beltEarned).toBe(BeltLevel.White);
+	});
+
+	it('White — Rx over 60 min', () => {
+		const r = calculateScore({
+			...base,
+			scale: ScaleType.Rx,
+			timeSeconds: mins(70, 0)
+		});
+		expect(r.beltEarned).toBe(BeltLevel.White);
 	});
 
 	it('White — attended only (no time)', () => {

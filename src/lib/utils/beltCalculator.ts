@@ -80,16 +80,8 @@ function calcOpen11_1(input: ScoreInput): BeltLevel {
 	if (scale === ScaleType.Scaled && rounds >= 5) return BeltLevel.Blue;
 	// Yellow: Scaled (90 SU, 15 PS 15/20kg), >= 4 rounds
 	if (scale === ScaleType.Scaled && rounds >= 4) return BeltLevel.Yellow;
-	// White: Scaled (30 SU, 10 Hang PS/PS 10/15kg), >= 4 rounds
-	// Note: Yellow and White share >= 4 rounds at Scaled; the distinction is
-	// the specific scaling variant. Since we only track ScaleType as Rx/Scaled,
-	// we differentiate by treating >= 4 as at least White when Scaled.
-	// The caller is responsible for choosing the correct scale tier.
-	// If they got exactly 4 rounds on the lightest scale, that's White.
-	// We return Yellow above for >= 4 because the spec lists Yellow at >= 4
-	// with a heavier scale. To disambiguate, we'd need a sub-scale field.
-	// For now, >= 5 Scaled = Blue, >= 4 Scaled = Yellow (conservative).
-	// A future enhancement could add a `scaleTier` field.
+	// White: Scaled (30 SU, 10 Hang PS/PS 10/15kg), completed but < 4 rounds
+	if (scale === ScaleType.Scaled && rounds >= 1) return BeltLevel.White;
 
 	return BeltLevel.None;
 }
@@ -356,7 +348,7 @@ function calcMurph(input: ScoreInput): BeltLevel {
 	// Black: Rx, < 60 min
 	if (scale === ScaleType.Rx && time < 60 * 60) return BeltLevel.Black;
 
-	// All Scaled tiers require < 60 min
+	// Scaled tiers
 	if (scale === ScaleType.Scaled && time < 60 * 60) {
 		// Red: Individual, no vest, Rx gymnastics, partition allowed
 		// Blue: Reduced volume (800m, 75/150/250, 800m)
@@ -367,7 +359,10 @@ function calcMurph(input: ScoreInput): BeltLevel {
 		return BeltLevel.Red;
 	}
 
-	// Attended but didn't finish in time → still gets White for attendance
+	// Scaled but finished >= 60 min, or Rx >= 60 min — they still completed it
+	if (time !== undefined) return BeltLevel.White;
+
+	// Attended but didn't finish / no time recorded → White for attendance
 	if (input.attended) return BeltLevel.White;
 
 	return BeltLevel.None;
