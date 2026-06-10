@@ -130,14 +130,8 @@ function calcFightGoneBad(input: ScoreInput): BeltLevel {
 	// Business rule: after 300(M)/200(W) reps on Scaled, athlete moves to Rx.
 	// If attempt >= 2 and reps >= 250, that's Yellow.
 	if (attempt >= 2 && reps >= 250) {
-		// Check the upgrade rule: if they exceeded the threshold, they should
-		// have moved to Rx. We still award Yellow for the Scaled score.
-		const upgradeThreshold = gender === Gender.Male ? 300 : 200;
-		if (reps > upgradeThreshold) {
-			// The athlete should be doing Rx next time, but we still score
-			// this attempt as Yellow (the max for Scaled 2nd/3rd attempt).
-			return BeltLevel.Yellow;
-		}
+		// Yellow is the max for Scaled 2nd/3rd attempt.
+		// Note: after 300(M)/200(W) reps, athlete should move to Rx next time.
 		return BeltLevel.Yellow;
 	}
 
@@ -354,13 +348,8 @@ function calcMurph(input: ScoreInput): BeltLevel {
 		return BeltLevel.Red;
 	}
 
-	// Scaled but finished >= 60 min, or Rx >= 60 min — they still completed it
-	if (time !== undefined) return BeltLevel.White;
-
-	// Attended but didn't finish / no time recorded → White for attendance
-	if (input.attended) return BeltLevel.White;
-
-	return BeltLevel.None;
+	// Finished >= 60 min (Rx or Scaled) — still completed it
+	return BeltLevel.White;
 }
 
 // ─── Master Calculator ─────────────────────────────────────────────────────
