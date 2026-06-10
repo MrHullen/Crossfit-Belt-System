@@ -44,10 +44,13 @@ const db = getFirestore();
 // ─── Document → ScoreInput parser ───────────────────────────────────────────
 
 function docToScoreInput(data: Record<string, unknown>): ScoreInput {
+	// Prefer the structured scoreInput field if it was persisted
+	const si = (data.scoreInput as Record<string, unknown>) ?? {};
+
 	const input: ScoreInput = {
-		wodName: data.wodName as WodName,
-		gender: (data.gender as Gender) ?? Gender.Male,
-		scale: (data.scaleUsed as ScaleType) ?? ScaleType.Rx
+		wodName: (si.wodName as WodName) ?? (data.wodName as WodName),
+		gender: (si.gender as Gender) ?? (data.gender as Gender) ?? Gender.Male,
+		scale: (si.scale as ScaleType) ?? (data.scaleUsed as ScaleType) ?? ScaleType.Rx
 	};
 
 	const raw = data.rawScore;
@@ -60,6 +63,9 @@ function docToScoreInput(data: Record<string, unknown>): ScoreInput {
 			// Not JSON
 		}
 	}
+
+	// Merge scoreInput fields into parsed so the field extraction below picks them up
+	parsed = { ...parsed, ...si };
 
 	// Time
 	if (data.timeSeconds !== undefined) input.timeSeconds = Number(data.timeSeconds);
@@ -124,6 +130,7 @@ interface MigrationResult {
 	totalScoresProcessed: number;
 	scoresUpdated: number;
 	usersUpdated: number;
+	skipped: string[];
 	errors: Array<{ scoreId: string; error: string }>;
 }
 
@@ -140,6 +147,7 @@ async function migrateSeasonScores(seasonId?: string): Promise<MigrationResult> 
 		totalScoresProcessed: 0,
 		scoresUpdated: 0,
 		usersUpdated: 0,
+		skipped: [],
 		errors: []
 	};
 
@@ -155,12 +163,12 @@ async function migrateSeasonScores(seasonId?: string): Promise<MigrationResult> 
 		const data = scoreDoc.data();
 		const userId = data.userId as string;
 
+		const oldBelt = data.beltEarned as string;
+		const oldPoints = (data.pointsAwarded as number) ?? 0;
+
 		try {
 			const input = docToScoreInput(data);
 			const newResult = calculateScore(input);
-
-			const oldBelt = data.beltEarned as string;
-			const oldPoints = data.pointsAwarded as number;
 
 			const currentTotal = userPoints.get(userId) ?? 0;
 			userPoints.set(userId, currentTotal + newResult.pointsAwarded);
@@ -173,13 +181,12 @@ async function migrateSeasonScores(seasonId?: string): Promise<MigrationResult> 
 				});
 				result.scoresUpdated++;
 			}
-		} catch (err) {
-			result.errors.push({
-				scoreId: scoreDoc.id,
-				error: err instanceof Error ? err.message : String(err)
-			});
+		} catch {
+			// Cannot re-evaluate (missing raw input fields in Firestore).
+			// Keep the existing belt/points — they were calculated at log time.
 			const currentTotal = userPoints.get(userId) ?? 0;
-			userPoints.set(userId, currentTotal + ((data.pointsAwarded as number) ?? 0));
+			userPoints.set(userId, currentTotal + oldPoints);
+			result.skipped.push(scoreDoc.id);
 		}
 	}
 
@@ -217,6 +224,7 @@ async function main() {
 		console.log('');
 		console.log(`  Scores processed: ${result.totalScoresProcessed}`);
 		console.log(`  Scores updated:   ${result.scoresUpdated}`);
+		console.log(`  Scores skipped:   ${result.skipped.length} (kept existing belt/points)`);
 		console.log(`  Users updated:    ${result.usersUpdated}`);
 
 		if (result.errors.length > 0) {

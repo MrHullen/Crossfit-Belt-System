@@ -88,11 +88,16 @@ export interface BenchmarkScoreDoc {
 	beltEarned: string;
 	pointsAwarded: number;
 	dateRecorded: ReturnType<typeof serverTimestamp>;
+	/** Structured input fields preserved for future re-evaluation / migration. */
+	scoreInput?: Record<string, unknown>;
 }
 
 /**
  * Add a benchmark (or milestone) score document to Firestore.
  *
+ * @param scoreInput - Optional structured input fields (from ScoreInput) to
+ *   persist alongside the raw score. This allows future migrations to
+ *   re-evaluate scores without losing the original input data.
  * @returns The auto-generated document ID.
  */
 export async function logBenchmarkScore(
@@ -102,7 +107,8 @@ export async function logBenchmarkScore(
 	scaleUsed: string,
 	beltEarned: BeltLevel | string,
 	pointsAwarded: number,
-	seasonId: string = DEFAULT_SEASON_ID
+	seasonId: string = DEFAULT_SEASON_ID,
+	scoreInput?: Record<string, unknown>
 ): Promise<string> {
 	const payload: BenchmarkScoreDoc = {
 		userId,
@@ -114,6 +120,10 @@ export async function logBenchmarkScore(
 		pointsAwarded,
 		dateRecorded: serverTimestamp()
 	};
+
+	if (scoreInput) {
+		payload.scoreInput = scoreInput;
+	}
 
 	const docRef = await addDoc(collection(db, 'benchmark_scores'), payload);
 	return docRef.id;
