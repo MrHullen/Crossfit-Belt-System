@@ -149,9 +149,9 @@ describe('WOD 3: Open 24.1', () => {
 		expect(r.beltEarned).toBe(BeltLevel.Yellow);
 	});
 
-	it('None — Scaled over 15 min', () => {
+	it('White — Scaled over 15 min', () => {
 		const r = calculateScore({ ...base, scale: ScaleType.Scaled, timeSeconds: mins(16, 0) });
-		expect(r.beltEarned).toBe(BeltLevel.None);
+		expect(r.beltEarned).toBe(BeltLevel.White);
 	});
 });
 

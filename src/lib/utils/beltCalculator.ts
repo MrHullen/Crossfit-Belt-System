@@ -111,15 +111,14 @@ function calcOpen24_1(input: ScoreInput): BeltLevel {
 	if (scale === ScaleType.Rx && input.reps !== undefined && input.reps >= 144) {
 		return BeltLevel.Blue;
 	}
-	// Yellow: Scaled (10/15kg), < 15 min
-	if (scale === ScaleType.Scaled && input.timeSeconds !== undefined && input.timeSeconds < 15 * 60) {
-		return BeltLevel.Yellow;
+	// Scaled tiers: the spec distinguishes Yellow vs White by scaling variant,
+	// but since we only track Rx/Scaled, we use time as the differentiator:
+	// Yellow: Scaled, finished in under 15 min (stronger Scaled performance)
+	// White: Scaled, finished in 15 min or more (baseline Scaled completion)
+	if (scale === ScaleType.Scaled && input.timeSeconds !== undefined) {
+		if (input.timeSeconds < 15 * 60) return BeltLevel.Yellow;
+		return BeltLevel.White;
 	}
-	// White: Scaled (lighter weights, step over allowed), < 15 min
-	// Same time threshold as Yellow but lighter scale variant.
-	// With only Rx/Scaled distinction, Scaled + < 15 min = Yellow (conservative).
-	// If the user explicitly selects the White-tier scale, the caller should
-	// handle that mapping. For now we return Yellow for any Scaled < 15 min.
 
 	return BeltLevel.None;
 }
